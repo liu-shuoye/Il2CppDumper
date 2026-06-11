@@ -40,7 +40,7 @@ namespace Il2CppDumper
                 RelocationProcessing();
                 if (CheckProtection())
                 {
-                    Console.WriteLine("ERROR: This file may be protected.");
+                    Console.WriteLine("错误：此文件可能受保护。");
                 }
             }
         }
@@ -222,7 +222,7 @@ namespace Il2CppDumper
                 //.init_proc
                 if (dynamicSection.Any(x => x.d_tag == DT_INIT))
                 {
-                    Console.WriteLine("WARNING: find .init_proc");
+                    Console.WriteLine("警告: find .init_proc");
                     return true;
                 }
                 //JNI_OnLoad

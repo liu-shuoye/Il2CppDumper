@@ -43,6 +43,7 @@ namespace Il2CppDumper
             {
                 argList.Add($"{AttributeDataToString(ReadAttributeDataValue())}");
             }
+
             for (var i = 0; i < fieldCount; i++)
             {
                 var str = AttributeDataToString(ReadAttributeDataValue());
@@ -50,13 +51,21 @@ namespace Il2CppDumper
                 var fieldDef = metadata.fieldDefs[declaring.fieldStart + fieldIndex];
                 argList.Add($"{metadata.GetStringFromIndex(fieldDef.nameIndex)} = {str}");
             }
+
             for (var i = 0; i < propertyCount; i++)
             {
                 var str = AttributeDataToString(ReadAttributeDataValue());
-                (var declaring, var propertyIndex) = ReadCustomAttributeNamedArgumentClassAndIndex(typeDef);
-                var propertyDef = metadata.propertyDefs[declaring.propertyStart + propertyIndex];
+                var (declaring, propertyIndex) = ReadCustomAttributeNamedArgumentClassAndIndex(typeDef);
+                var index = declaring.propertyStart + propertyIndex;
+                if (index >= metadata.propertyDefs.Length || index < 0)
+                {
+                    Console.WriteLine($"属性索引超出范围: {index}>{metadata.propertyDefs.Length}");
+                }
+
+                var propertyDef = metadata.propertyDefs[index];
                 argList.Add($"{metadata.GetStringFromIndex(propertyDef.nameIndex)} = {str}");
             }
+
             dataBuffer = BaseStream.Position;
 
             var typeName = metadata.GetStringFromIndex(typeDef.nameIndex).Replace("Attribute", "");
@@ -77,6 +86,7 @@ namespace Il2CppDumper
             {
                 return "null";
             }
+
             switch (blobValue.il2CppTypeEnum)
             {
                 case Il2CppTypeEnum.IL2CPP_TYPE_STRING:
@@ -88,6 +98,7 @@ namespace Il2CppDumper
                     {
                         list.Add(AttributeDataToString(item));
                     }
+
                     return $"new[] {{ {string.Join(", ", list)} }}";
                 case Il2CppTypeEnum.IL2CPP_TYPE_IL2CPP_TYPE_INDEX:
                     var il2CppType = (Il2CppType)blobValue.Value;
@@ -126,6 +137,7 @@ namespace Il2CppDumper
                     argument.Value = ReadAttributeDataValue();
                     argument.Index = j;
                 }
+
                 ctor.Fields = new AttributeArgument[fieldCount];
                 for (var j = 0; j < fieldCount; j++)
                 {
@@ -134,6 +146,7 @@ namespace Il2CppDumper
                     (var declaring, var fieldIndex) = ReadCustomAttributeNamedArgumentClassAndIndex(typeDef);
                     field.Index = declaring.fieldStart + fieldIndex;
                 }
+
                 ctor.Properties = new AttributeArgument[propertyCount];
                 for (var j = 0; j < propertyCount; j++)
                 {
@@ -155,6 +168,7 @@ namespace Il2CppDumper
             {
                 blobValue.EnumType = enumType;
             }
+
             return blobValue;
         }
 
@@ -165,6 +179,7 @@ namespace Il2CppDumper
             {
                 return (typeDef, memberIndex);
             }
+
             memberIndex = -(memberIndex + 1);
 
             var typeIndex = this.ReadCompressedUInt32();

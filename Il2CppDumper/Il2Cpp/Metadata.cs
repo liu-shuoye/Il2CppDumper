@@ -6,11 +6,15 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 
+// ReSharper disable All
+
 namespace Il2CppDumper
 {
     public sealed class Metadata : BinaryStream
     {
+        /// <summary> Il2Cpp全局元数据头 </summary>
         public Il2CppGlobalMetadataHeader header;
+
         public Il2CppImageDefinition[] imageDefs;
         public Il2CppAssemblyDefinition[] assemblyDefs;
         public Il2CppTypeDefinition[] typeDefs;
@@ -53,17 +57,20 @@ namespace Il2CppDumper
             var sanity = ReadUInt32();
             if (sanity != 0xFAB11BAF)
             {
-                throw new InvalidDataException("ERROR: Metadata file supplied is not valid metadata file.");
+                throw new InvalidDataException("错误：元数据文件无效。");
             }
+
             var version = ReadInt32();
             if (version < 0 || version > 1000)
             {
-                throw new InvalidDataException("ERROR: Metadata file supplied is not valid metadata file.");
+                throw new InvalidDataException("错误：元数据文件无效。");
             }
+
             if (version < 16 || version > 39)
             {
-                throw new NotSupportedException($"ERROR: Metadata file supplied is not a supported version[{version}].");
+                throw new NotSupportedException($"错误：元数据文件版本不受支持[{version}]。");
             }
+
             Version = version;
             header = ReadClass<Il2CppGlobalMetadataHeader>(0);
             if (version == 24)
@@ -107,7 +114,7 @@ namespace Il2CppDumper
             }
             else
             {
-                // Before version 38, these were always ints
+                // 在38版本之前，这些总是整数
                 typeIndexSize = 4;
                 typeDefinitionIndexSize = 4;
                 genericContainerIndexSize = 4;
@@ -121,15 +128,18 @@ namespace Il2CppDumper
             {
                 Version = 24.4;
             }
+
             var v241Plus = false;
             if (Version == 24.1 && header.assembliesSize / 64 == imageDefs.Length)
             {
                 v241Plus = true;
             }
+
             if (v241Plus)
             {
                 Version = 24.4;
             }
+
             assemblyDefs = Version < 38
                 ? ReadMetadataClassArray<Il2CppAssemblyDefinition>(header.assembliesOffset, header.assembliesSize)
                 : ReadMetadataClassArray<Il2CppAssemblyDefinition>(header.assemblies.offset, (int)header.assemblies.size);
@@ -137,6 +147,7 @@ namespace Il2CppDumper
             {
                 Version = 24.1;
             }
+
             typeDefs = Version < 38
                 ? ReadMetadataClassArray<Il2CppTypeDefinition>(header.typeDefinitionsOffset, header.typeDefinitionsSize)
                 : ReadMetadataClassArray<Il2CppTypeDefinition>(header.typeDefinitions.offset, (int)header.typeDefinitions.size);
@@ -155,8 +166,7 @@ namespace Il2CppDumper
             var parameterDefaultValues = Version < 38
                 ? ReadMetadataClassArray<Il2CppParameterDefaultValue>(header.parameterDefaultValuesOffset, header.parameterDefaultValuesSize)
                 : ReadMetadataClassArray<Il2CppParameterDefaultValue>(header.parameterDefaultValues.offset, (int)header.parameterDefaultValues.size);
-            fieldDefaultValuesDic = fieldDefaultValues.ToDictionary(x => x.fieldIndex);
-            parameterDefaultValuesDic = parameterDefaultValues.ToDictionary(x => x.parameterIndex);
+
             propertyDefs = Version < 38
                 ? ReadMetadataClassArray<Il2CppPropertyDefinition>(header.propertiesOffset, header.propertiesSize)
                 : ReadMetadataClassArray<Il2CppPropertyDefinition>(header.properties.offset, (int)header.properties.size);
@@ -174,6 +184,7 @@ namespace Il2CppDumper
                     interfaceIndices[i] = ReadTypeIndex();
                 }
             }
+
             nestedTypeIndices = Version < 38
                 ? ReadClassArray<int>(header.nestedTypesOffset, header.nestedTypesSize / 4)
                 : ReadClassArray<int>(header.nestedTypes.offset, header.nestedTypes.size / 4);
@@ -208,17 +219,59 @@ namespace Il2CppDumper
                     ProcessingMetadataUsage();
                 }
             }
+
             if (Version > 20 && Version < 29)
             {
                 attributeTypeRanges = ReadMetadataClassArray<Il2CppCustomAttributeTypeRange>(header.attributesInfoOffset, header.attributesInfoCount);
                 attributeTypes = ReadClassArray<int>(header.attributeTypesOffset, header.attributeTypesCount / 4);
             }
+
             if (Version >= 29)
             {
                 attributeDataRanges = Version < 38
                     ? ReadMetadataClassArray<Il2CppCustomAttributeDataRange>(header.attributeDataRangeOffset, header.attributeDataRangeSize)
                     : ReadMetadataClassArray<Il2CppCustomAttributeDataRange>(header.attributeDataRanges.offset, (int)header.attributeDataRanges.size);
             }
+
+            if (version == 29)
+            {
+                foreach (var eventDefinition in eventDefs)
+                {
+                    eventDefinition.Xor(0xF52);
+                }
+
+                foreach (var propertyDefinition in propertyDefs)
+                {
+                    propertyDefinition.Xor(0x2479);
+                }
+
+                var maxGenericContainerIndex = 0;
+                foreach (var methodDef in methodDefs)
+                {
+                    methodDef.Xor(0x686);
+                    if (methodDef.genericContainerIndex > maxGenericContainerIndex)
+                    {
+                        maxGenericContainerIndex = methodDef.genericContainerIndex;
+                    }
+                }
+
+                // 打印最大genericContainerIndex
+                Console.WriteLine("最大genericContainerIndex: " + maxGenericContainerIndex);
+
+
+                foreach (var parameterDefaultValue in parameterDefaultValues)
+                {
+                    parameterDefaultValue.Xor(0x1C13);
+                }
+
+                foreach (var stringLiteral in stringLiterals)
+                {
+                    stringLiteral.Xor();
+                }
+            }
+
+            fieldDefaultValuesDic = fieldDefaultValues.ToDictionary(x => x.fieldIndex);
+            parameterDefaultValuesDic = parameterDefaultValues.ToDictionary(x => x.parameterIndex);
             if (Version > 24)
             {
                 attributeTypeRangesDic = new Dictionary<Il2CppImageDefinition, Dictionary<uint, int>>();
@@ -240,6 +293,7 @@ namespace Il2CppDumper
                     }
                 }
             }
+
             if (Version <= 24.1)
             {
                 rgctxEntries = ReadMetadataClassArray<Il2CppRGCTXDefinition>(header.rgctxEntriesOffset, header.rgctxEntriesCount);
@@ -253,6 +307,13 @@ namespace Il2CppDumper
             return 4;
         }
 
+        /// <summary>
+        /// 读取元数据类数组
+        /// </summary>
+        /// <param name="addr">数据地址</param>
+        /// <param name="count">元素个数</param>
+        /// <typeparam name="T">类类型</typeparam>
+        /// <returns></returns>
         private T[] ReadMetadataClassArray<T>(uint addr, int count) where T : new()
         {
             return ReadClassArray<T>(addr, count / SizeOf(typeof(T)));
@@ -280,6 +341,7 @@ namespace Il2CppDumper
                 result = ReadStringToNull((Version <= 35 ? header.stringOffset : header.strings.offset) + index);
                 stringCache.Add(index, result);
             }
+
             return result;
         }
 
@@ -310,15 +372,28 @@ namespace Il2CppDumper
             {
                 var nextLiteral = stringLiterals[index + 1];
                 stringLength = nextLiteral.dataIndex - currentLiteral.dataIndex;
+                
+                if (stringLength < 0)
+                {
+                    Console.WriteLine($"index: {index}, stringLiterals: {stringLiterals.Length}，nextLiteral: {stringLiterals[index + 1].dataIndex},currentLiteral:{currentLiteral.dataIndex}");
+                }
             }
             else
             {
                 // Last string, read to end of section
                 stringLength = (Version < 38 ? header.stringLiteralDataSize : (int)header.stringLiteralData.size) - currentLiteral.dataIndex;
+                
+                if (stringLength < 0)
+                {
+                    Console.WriteLine($"index: {index}, stringLiterals: {stringLiterals.Length}，stringLiteralDataSize: {header.stringLiteralDataSize},currentLiteral:{currentLiteral.dataIndex}");
+                }
             }
 
+
             Position = (uint)((Version < 38 ? header.stringLiteralDataOffset : header.stringLiteralData.offset) + currentLiteral.dataIndex);
-            return Encoding.UTF8.GetString(ReadBytes(stringLength));
+            var stringLiteral = Encoding.UTF8.GetString(ReadBytes((int)currentLiteral.length));
+
+            return stringLiteral;
         }
 
         private void ProcessingMetadataUsage()
@@ -328,6 +403,7 @@ namespace Il2CppDumper
             {
                 metadataUsageDic[(Il2CppMetadataUsage)i] = new SortedDictionary<uint, uint>();
             }
+
             foreach (var metadataUsageList in metadataUsageLists)
             {
                 for (int i = 0; i < metadataUsageList.count; i++)
@@ -337,12 +413,14 @@ namespace Il2CppDumper
                     {
                         continue;
                     }
+
                     var metadataUsagePair = metadataUsagePairs[offset];
                     var usage = GetEncodedIndexType(metadataUsagePair.encodedSourceIndex);
                     var decodedIndex = GetDecodedMethodIndex(metadataUsagePair.encodedSourceIndex);
                     metadataUsageDic[(Il2CppMetadataUsage)usage][metadataUsagePair.destinationIndex] = decodedIndex;
                 }
             }
+
             //metadataUsagesCount = metadataUsagePairs.Max(x => x.destinationIndex) + 1;
             metadataUsagesCount = metadataUsageDic.Max(x => x.Value.Select(y => y.Key).DefaultIfEmpty().Max()) + 1;
         }
@@ -358,6 +436,7 @@ namespace Il2CppDumper
             {
                 return (index & 0x1FFFFFFEU) >> 1;
             }
+
             return index & 0x1FFFFFFFU;
         }
 
@@ -372,6 +451,7 @@ namespace Il2CppDumper
                     if (Version < attr.Min || Version > attr.Max)
                         continue;
                 }
+
                 var fieldType = i.FieldType;
                 if (fieldType.IsPrimitive)
                 {
@@ -408,6 +488,7 @@ namespace Il2CppDumper
                     size += SizeOf(fieldType);
                 }
             }
+
             return size;
         }
 

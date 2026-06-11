@@ -14,45 +14,47 @@ namespace Il2CppDumper
         static void Main(string[] args)
         {
             config = JsonSerializer.Deserialize<Config>(File.ReadAllText(AppDomain.CurrentDomain.BaseDirectory + @"config.json"));
-            string il2cppPath = null;
-            string metadataPath = null;
-            string outputDir = null;
+            string il2cppPath = "E:\\Project\\Unpack\\Tool\\Il2CppDumper\\input\\libil2cpp.so";
+            string metadataPath = "E:\\Project\\Unpack\\Tool\\Il2CppDumper\\input\\global-metadata.dat";
+            // string il2cppPath = "E:\\Project\\Unpack\\Tool\\Il2CppDumper\\input\\1\\libil2cpp.so";
+            // string metadataPath = "E:\\Project\\Unpack\\Tool\\Il2CppDumper\\input\\1\\global-metadata.dat";
+            string outputDir = "E:\\Project\\Unpack\\Tool\\Il2CppDumper\\input\\output\\";
 
-            if (args.Length == 1)
-            {
-                if (args[0] == "-h" || args[0] == "--help" || args[0] == "/?" || args[0] == "/h")
-                {
-                    ShowHelp();
-                    return;
-                }
-            }
-            if (args.Length > 3)
-            {
-                ShowHelp();
-                return;
-            }
-            if (args.Length > 1)
-            {
-                foreach (var arg in args)
-                {
-                    if (File.Exists(arg))
-                    {
-                        var file = File.ReadAllBytes(arg);
-                        if (BitConverter.ToUInt32(file, 0) == 0xFAB11BAF)
-                        {
-                            metadataPath = arg;
-                        }
-                        else
-                        {
-                            il2cppPath = arg;
-                        }
-                    }
-                    else if (Directory.Exists(arg))
-                    {
-                        outputDir = Path.GetFullPath(arg) + Path.DirectorySeparatorChar;
-                    }
-                }
-            }
+            // if (args.Length == 1)
+            // {
+            //     if (args[0] == "-h" || args[0] == "--help" || args[0] == "/?" || args[0] == "/h")
+            //     {
+            //         ShowHelp();
+            //         return;
+            //     }
+            // }
+            // if (args.Length > 3)
+            // {
+            //     ShowHelp();
+            //     return;
+            // }
+            // if (args.Length > 1)
+            // {
+            //     foreach (var arg in args)
+            //     {
+            //         if (File.Exists(arg))
+            //         {
+            //             var file = File.ReadAllBytes(arg);
+            //             if (BitConverter.ToUInt32(file, 0) == 0xFAB11BAF)
+            //             {
+            //                 metadataPath = arg;
+            //             }
+            //             else
+            //             {
+            //                 il2cppPath = arg;
+            //             }
+            //         }
+            //         else if (Directory.Exists(arg))
+            //         {
+            //             outputDir = Path.GetFullPath(arg) + Path.DirectorySeparatorChar;
+            //         }
+            //     }
+            // }
             outputDir ??= AppDomain.CurrentDomain.BaseDirectory;
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
@@ -118,7 +120,7 @@ namespace Il2CppDumper
 
         private static bool Init(string il2cppPath, string metadataPath, out Metadata metadata, out Il2Cpp il2Cpp)
         {
-            Console.WriteLine("Initializing metadata...");
+            Console.WriteLine("Initializing metadata...");// 初始化元数据中...
             var metadataBytes = File.ReadAllBytes(metadataPath);
             metadata = new Metadata(new MemoryStream(metadataBytes));
             Console.WriteLine($"Metadata Version: {metadata.Version}");
@@ -207,7 +209,9 @@ namespace Il2CppDumper
             Console.WriteLine("Searching...");
             try
             {
-                var flag = il2Cpp.PlusSearch(metadata.methodDefs.Count(x => x.methodIndex >= 0), metadata.typeDefs.Length, metadata.imageDefs.Length);
+                var flag = il2Cpp.PlusSearch(metadata.methodDefs.Count(x => x.methodIndex >= 0),
+                    metadata.typeDefs.Length, 
+                    metadata.imageDefs.Length);
                 if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
                 {
                     if (!flag && il2Cpp is PE)

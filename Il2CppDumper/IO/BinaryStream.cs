@@ -106,13 +106,19 @@ namespace Il2CppDumper
             };
         }
 
-        public T ReadClass<T>(ulong addr) where T : new()
+        /// <summary>
+        /// 从指定地址读取一个类。
+        /// </summary>
+        /// <param name="addr"></param>
+        /// <typeparam name="T"></typeparam>
+        /// <returns></returns>
+        protected T ReadClass<T>(ulong addr) where T : new()
         {
             Position = addr;
             return ReadClass<T>();
         }
 
-        public TypeIndex ReadTypeIndex()
+        protected TypeIndex ReadTypeIndex()
         {
             if (Version < 35)
             {

@@ -204,6 +204,11 @@ namespace Il2CppDumper
                                     }
                                     for (var j = 0; j < methodDef.parameterCount; j++)
                                     {
+                                        if (methodDef.parameterStart + j >= metadata.parameterDefs.Length)
+                                        {
+                                            Console.WriteLine($"Parameter index out of range: {methodDef.parameterStart + j}");
+                                            continue;
+                                        }
                                         var parameterDef = metadata.parameterDefs[methodDef.parameterStart + j];
                                         var parameterName = metadata.GetStringFromIndex(parameterDef.nameIndex);
                                         var parameterType = il2Cpp.types[parameterDef.typeIndex];
@@ -600,6 +605,10 @@ namespace Il2CppDumper
                             var genericParameter = executor.GetGenericParameteFromIl2CppType(il2CppType);
                             var genericInst = il2Cpp.MapVATR<Il2CppGenericInst>(context.class_inst);
                             var pointers = il2Cpp.MapVATR<ulong>(genericInst.type_argv, genericInst.type_argc);
+                            if (genericParameter.num >= pointers.Length)
+                            {
+                                return "Il2CppObject*";
+                            }
                             var pointer = pointers[genericParameter.num];
                             var type = il2Cpp.GetIl2CppType(pointer);
                             return ParseType(type);
