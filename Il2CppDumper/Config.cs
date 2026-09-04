@@ -1,4 +1,4 @@
-﻿namespace Il2CppDumper
+namespace Il2CppDumper
 {
     public class Config
     {
@@ -17,5 +17,7 @@
         public double ForceVersion { get; set; } = 24.3;
         public bool ForceDump { get; set; } = false;
         public bool NoRedirectedPointer { get; set; } = false;
+        // 是否将解密后的元数据保存为标准 global-metadata.dat 文件
+        public bool SaveDecryptedMetadata { get; set; } = true;
     }
 }

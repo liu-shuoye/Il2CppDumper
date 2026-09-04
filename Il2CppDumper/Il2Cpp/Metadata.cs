@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -23,6 +23,8 @@ namespace Il2CppDumper
         public Il2CppFieldDefinition[] fieldDefs;
         private readonly Dictionary<int, Il2CppFieldDefaultValue> fieldDefaultValuesDic;
         private readonly Dictionary<ParameterIndex, Il2CppParameterDefaultValue> parameterDefaultValuesDic;
+        // 保留解密后的参数默认值数组，供 SaveDecryptedMetadata 写回使用
+        private Il2CppParameterDefaultValue[] parameterDefaultValues;
         public Il2CppPropertyDefinition[] propertyDefs;
         public Il2CppCustomAttributeTypeRange[] attributeTypeRanges;
         public Il2CppCustomAttributeDataRange[] attributeDataRanges;
@@ -163,7 +165,7 @@ namespace Il2CppDumper
             var fieldDefaultValues = Version < 38
                 ? ReadMetadataClassArray<Il2CppFieldDefaultValue>(header.fieldDefaultValuesOffset, header.fieldDefaultValuesSize)
                 : ReadMetadataClassArray<Il2CppFieldDefaultValue>(header.fieldDefaultValues.offset, (int)header.fieldDefaultValues.size);
-            var parameterDefaultValues = Version < 38
+            parameterDefaultValues = Version < 38
                 ? ReadMetadataClassArray<Il2CppParameterDefaultValue>(header.parameterDefaultValuesOffset, header.parameterDefaultValuesSize)
                 : ReadMetadataClassArray<Il2CppParameterDefaultValue>(header.parameterDefaultValues.offset, (int)header.parameterDefaultValues.size);
 
@@ -500,6 +502,91 @@ namespace Il2CppDumper
                 "Int16" or "UInt16" => 2,
                 _ => 0,
             };
+        }
+
+        /// <summary>
+        /// 将解密后的元数据保存为标准 global-metadata.dat 文件。
+        /// v29 的 XOR 解密仅作用于内存对象，底层流仍是加密内容，因此需要先把解密后的数据写回流；
+        /// 其他版本底层流即为标准格式，直接保存即可。
+        /// </summary>
+        /// <param name="outputPath">输出文件路径</param>
+        public void SaveDecryptedMetadata(string outputPath)
+        {
+            // v29 在构造函数中对内存对象做了 XOR 解密，但底层流仍是加密的，需要把解密后的数据写回
+            if (Version == 29)
+            {
+                WriteBackV29DecryptedSections();
+            }
+
+            // 将底层流完整写入目标文件
+            Position = 0;
+            var buffer = ReadBytes((int)Length);
+            File.WriteAllBytes(outputPath, buffer);
+        }
+
+        /// <summary>
+        /// 将 v29 已解密的各节数据按其偏移写回底层流，使流内容成为未加密的标准格式。
+        /// v29 中所有索引类型均为 4 字节 int，字段顺序与 MetadataClass 定义一致。
+        /// </summary>
+        private void WriteBackV29DecryptedSections()
+        {
+            // eventDefs: nameIndex, typeIndex, add, remove, raise, token
+            // （customAttributeIndex 在 v25+ 不存在，returnParameterToken 在 v31+ 才出现）
+            Position = header.eventsOffset;
+            foreach (var e in eventDefs)
+            {
+                Write(e.nameIndex);
+                Write(e.typeIndex.value);
+                Write(e.add);
+                Write(e.remove);
+                Write(e.raise);
+                Write(e.token);
+            }
+
+            // propertyDefs: nameIndex, get, set, attrs, token
+            Position = header.propertiesOffset;
+            foreach (var p in propertyDefs)
+            {
+                Write(p.nameIndex);
+                Write(p.get);
+                Write(p.set);
+                Write(p.attrs);
+                Write(p.token);
+            }
+
+            // methodDefs: nameIndex, declaringType, returnType, parameterStart,
+            //             genericContainerIndex, token, flags, iflags, slot, parameterCount
+            Position = header.methodsOffset;
+            foreach (var m in methodDefs)
+            {
+                Write(m.nameIndex);
+                Write(m.declaringType.value);
+                Write(m.returnType.value);
+                Write(m.parameterStart.value);
+                Write(m.genericContainerIndex.value);
+                Write(m.token);
+                Write(m.flags);
+                Write(m.iflags);
+                Write(m.slot);
+                Write(m.parameterCount);
+            }
+
+            // parameterDefaultValues: parameterIndex, typeIndex, dataIndex
+            Position = header.parameterDefaultValuesOffset;
+            foreach (var pdv in parameterDefaultValues)
+            {
+                Write(pdv.parameterIndex.value);
+                Write(pdv.typeIndex.value);
+                Write(pdv.dataIndex);
+            }
+
+            // stringLiterals: length, dataIndex
+            Position = header.stringLiteralOffset;
+            foreach (var sl in stringLiterals)
+            {
+                Write(sl.length);
+                Write(sl.dataIndex);
+            }
         }
     }
 }

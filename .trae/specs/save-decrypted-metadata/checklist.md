@@ -1,0 +1,12 @@
+- [x] `Config` 类中存在 `SaveDecryptedMetadata` 布尔属性，默认值为 `false`
+- [x] `config.json` 中存在 `"SaveDecryptedMetadata"` 配置项，且默认值为 `false`
+- [x] `Metadata` 类中存在公共方法 `SaveDecryptedMetadata(string outputPath)`
+- [x] 对于 v29 元数据，`SaveDecryptedMetadata` 方法将已 `Xor` 解密的 `eventDefs`、`propertyDefs`、`methodDefs`、`parameterDefaultValues`、`stringLiterals` 写回底层流对应偏移位置
+- [x] 对于非 v29 元数据，`SaveDecryptedMetadata` 方法直接保存底层流，不修改流内容
+- [x] `SaveDecryptedMetadata` 方法将流内容完整写入 `outputPath` 指定的文件
+- [x] `Program.cs` 在 `Metadata` 加载完成后检查 `config.SaveDecryptedMetadata`，启用时调用 `metadata.SaveDecryptedMetadata`
+- [x] 输出文件路径为 `<outputDir>/global-metadata.dat`
+- [x] 保存过程中发生异常时被捕获并打印错误信息，且不中断后续 Dump 流程
+- [x] 控制台输出包含保存开始与完成的进度提示
+- [x] 关闭 `SaveDecryptedMetadata` 开关时不执行任何保存操作，原有 Dump 流程不受影响
+- [x] 使用 v29 加密 metadata 生成的输出文件可被原版工具按标准 v29 格式加载（不再触发 XOR 解密）

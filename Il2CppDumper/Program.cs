@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -98,6 +98,21 @@ namespace Il2CppDumper
                 {
                     if (Init(il2cppPath, metadataPath, out var metadata, out var il2Cpp))
                     {
+                        // 元数据加载完成后，按配置决定是否将解密后的元数据保存为标准文件
+                        if (config.SaveDecryptedMetadata)
+                        {
+                            try
+                            {
+                                Console.WriteLine("Saving decrypted metadata...");
+                                metadata.SaveDecryptedMetadata(Path.Combine(outputDir, "global-metadata.dat"));
+                                Console.WriteLine("Done!");
+                            }
+                            catch (Exception e)
+                            {
+                                // 保存失败不影响后续 Dump 流程
+                                Console.WriteLine($"ERROR: Failed to save decrypted metadata: {e}");
+                            }
+                        }
                         Dump(metadata, il2Cpp, outputDir);
                     }
                 }
