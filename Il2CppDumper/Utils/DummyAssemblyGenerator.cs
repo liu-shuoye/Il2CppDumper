@@ -1,4 +1,4 @@
-﻿using Mono.Cecil;
+using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Mono.Collections.Generic;
 using System;
@@ -446,6 +446,86 @@ namespace Il2CppDumper
                     }
                 }
             }
+
+            //显式接口实现启发式还原：IL2CPP 元数据不保留 MethodImpl 表，反编译器无法辨认
+            //"接口全名.方法名"形式的显式接口实现方法，只能把方法名中的 '.' 转义为 \u002E 显示。
+            //此时所有方法/参数都已生成完毕，最后统一遍历类补上 Overrides 映射，还原 MethodImpl 表。
+            foreach (var imageDef in metadata.imageDefs)
+            {
+                var typeEnd = imageDef.typeStart + imageDef.typeCount;
+                for (var index = imageDef.typeStart; index < typeEnd; ++index)
+                {
+                    var typeDef = metadata.typeDefs[index];
+                    RestoreExplicitInterfaceImplementations(typeDefinitionDic[typeDef]);
+                }
+            }
+        }
+
+        private static void RestoreExplicitInterfaceImplementations(TypeDefinition typeDefinition)
+        {
+            foreach (var method in typeDefinition.Methods)
+            {
+                var lastDot = method.Name.LastIndexOf('.');
+                if (lastDot <= 0)
+                {
+                    //不含'.'的普通方法（.ctor/属性访问器等），非显式接口实现
+                    continue;
+                }
+                //方法名格式为"接口全名.方法名"（如 Slate.IDirectable.Enter），据此拆出接口名与方法名
+                var interfaceName = method.Name.Substring(0, lastDot);
+                var actualName = method.Name.Substring(lastDot + 1);
+                foreach (var implementation in typeDefinition.Interfaces)
+                {
+                    var interfaceType = implementation.InterfaceType.Resolve();
+                    if (interfaceType == null || interfaceType.FullName != interfaceName)
+                    {
+                        continue;
+                    }
+                    //仅在接口中存在"名称+签名"完全一致的方法时才建立映射，避免把同名巧合误配
+                    var interfaceMethod = FindInterfaceMethod(interfaceType, method, actualName);
+                    if (interfaceMethod == null)
+                    {
+                        continue;
+                    }
+                    method.Overrides.Add(interfaceMethod);
+                    break;
+                }
+            }
+        }
+
+        //在接口中查找与实现方法签名一致的接口方法。
+        //签名（返回类型+参数类型）一致才视为实现了该接口方法；重载方法不会因仅同名而被误配
+        private static MethodDefinition FindInterfaceMethod(TypeDefinition interfaceType, MethodDefinition implementMethod, string methodName)
+        {
+            foreach (var interfaceMethod in interfaceType.Methods)
+            {
+                if (interfaceMethod.Name != methodName)
+                {
+                    continue;
+                }
+                if (implementMethod.ReturnType.FullName != interfaceMethod.ReturnType.FullName)
+                {
+                    continue;
+                }
+                if (implementMethod.Parameters.Count != interfaceMethod.Parameters.Count)
+                {
+                    continue;
+                }
+                var parametersMatch = true;
+                for (var i = 0; i < implementMethod.Parameters.Count; ++i)
+                {
+                    if (implementMethod.Parameters[i].ParameterType.FullName != interfaceMethod.Parameters[i].ParameterType.FullName)
+                    {
+                        parametersMatch = false;
+                        break;
+                    }
+                }
+                if (parametersMatch)
+                {
+                    return interfaceMethod;
+                }
+            }
+            return null;
         }
 
         private TypeReference GetTypeReferenceWithByRef(MemberReference memberReference, Il2CppType il2CppType)
