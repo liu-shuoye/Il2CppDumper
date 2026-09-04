@@ -467,7 +467,7 @@ namespace Il2CppDumper
             foreach (var imageDef in metadata.imageDefs)
             {
                 var typeEnd = imageDef.typeStart + imageDef.typeCount;
-                for (var index = imageDef.typeStart; index < typeEnd; ++index)
+                for (var index = imageDef.typeStart.value; index < typeEnd; ++index)
                 {
                     var typeDef = metadata.typeDefs[index];
                     RestoreExplicitInterfaceImplementations(typeDefinitionDic[typeDef]);
@@ -501,7 +501,11 @@ namespace Il2CppDumper
                     {
                         continue;
                     }
-                    method.Overrides.Add(interfaceMethod);
+                    //接口方法来自解析后的真实 TypeDefinition，很可能定义在其它模块（如 System.IDisposable 在 mscorlib）。
+                    //直接把外部 MethodDefinition 加入 Overrides 会让 Cecil 写入元数据时抛出
+                    //"is declared in another module and needs to be imported"。
+                    //ImportReference 会把接口类型与签名递归导入到当前模块，生成合法的 MethodReference。
+                    method.Overrides.Add(typeDefinition.Module.ImportReference(interfaceMethod));
                     break;
                 }
             }
