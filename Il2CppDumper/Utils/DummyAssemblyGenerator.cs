@@ -463,6 +463,7 @@ namespace Il2CppDumper
 
         private static void RestoreExplicitInterfaceImplementations(TypeDefinition typeDefinition)
         {
+            var module = typeDefinition.Module;
             foreach (var method in typeDefinition.Methods)
             {
                 var lastDot = method.Name.LastIndexOf('.');
@@ -476,7 +477,16 @@ namespace Il2CppDumper
                 var actualName = method.Name.Substring(lastDot + 1);
                 foreach (var implementation in typeDefinition.Interfaces)
                 {
-                    var interfaceType = implementation.InterfaceType.Resolve();
+                    TypeDefinition interfaceType;
+                    try
+                    {
+                        interfaceType = implementation.InterfaceType.Resolve();
+                    }
+                    catch (AssemblyResolutionException)
+                    {
+                        //部分接口位于无法解析的外部程序集，跳过即可，不应让整个导出中断
+                        continue;
+                    }
                     if (interfaceType == null || interfaceType.FullName != interfaceName)
                     {
                         continue;
@@ -487,7 +497,14 @@ namespace Il2CppDumper
                     {
                         continue;
                     }
-                    method.Overrides.Add(interfaceMethod);
+                    //Overrides 会写入 MethodImpl 表，Cecil 要求表里的成员引用属于当前模块；
+                    //接口的 MethodDefinition 定义在另一个程序集，直接加入会在写元数据时报
+                    //"declared in another module and needs to be imported"，因此必须先导入。
+                    var interfaceMethodRef = module.ImportReference(interfaceMethod);
+                    //Resolve() 得到的是开放泛型定义，改用类型上已实例化的接口引用作为 DeclaringType，
+                    //否则泛型接口的 MethodImpl 会指向 IInterface`1 而非 IInterface<T>。
+                    interfaceMethodRef.DeclaringType = module.ImportReference(implementation.InterfaceType);
+                    method.Overrides.Add(interfaceMethodRef);
                     break;
                 }
             }
